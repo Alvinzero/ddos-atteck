@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⚡ DDoS 压力测试面板 v4.1</title>
+  <style>
+    :root {
+      --bg:#0f1419; --surface:#1a1f2e; --surface2:#222837;
+      --border:#2a3142; --text:#e1e4ea; --text2:#8892a4;
+      --green:#2ecc71; --red:#e74c3c; --orange:#f39c12;
+      --blue:#3498db; --cyan:#00d4aa; --purple:#9b59b6;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+    .header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between}
+    .header h1{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+    .header h1 span{color:var(--purple)}
+    .badge{padding:4px 12px;border:1px solid var(--orange);border-radius:20px;font-size:11px;color:var(--orange)}
+    .main{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:380px 1fr;gap:24px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+    .card-header{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px}
+
+    /* Tab 导航 */
+    .tab-nav{display:flex;gap:0;margin-bottom:0}
+    .tab-btn{flex:1;padding:10px 16px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font:600 13px inherit;cursor:pointer;transition:all .2s}
+    .tab-btn:first-child{border-radius:8px 0 0 0}
+    .tab-btn:last-child{border-radius:0 8px 0 0}
+    .tab-btn.active{background:var(--surface);border-bottom-color:var(--surface);color:var(--cyan)}
+    .tab-btn:hover:not(.active){color:var(--text)}
+    .tab-panel{display:none;padding:20px}
+    .tab-panel.active{display:block}
+
+    .card-body{padding:20px}
+    .form-group{margin-bottom:14px}
+    .form-group label{display:block;margin-bottom:5px;font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+    input,select{width:100%;height:40px;padding:0 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font:inherit;transition:border-color .2s}
+    input:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(52,152,219,.15)}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+    .method-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+    .method-opt input{display:none}
+    .method-opt label{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;cursor:pointer;font-size:12px;font-weight:500;transition:all .2s;background:var(--surface2)}
+    .method-opt input:checked+label{border-color:var(--cyan);background:rgba(0,212,170,.08);color:var(--cyan)}
+    .method-opt label:hover{border-color:var(--text2)}
+    .method-icon{font-size:16px}
+    .method-name{font-weight:600}
+
+    /* Proxy toggle */
+    .proxy-toggle{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface2);border-radius:8px;margin-bottom:14px}
+    .proxy-toggle .info{display:flex;align-items:center;gap:8px}
+    .proxy-toggle .icon{font-size:20px}
+    .proxy-toggle .text{font-size:13px;font-weight:600}
+    .proxy-toggle .sub{font-size:11px;color:var(--text2)}
+    .switch{position:relative;width:48px;height:28px}
+    .switch input{display:none}
+    .switch .slider{position:absolute;inset:0;background:var(--border);border-radius:14px;cursor:pointer;transition:.3s}
+    .switch .slider::before{content:'';position:absolute;width:22px;height:22px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s}
+    .switch input:checked+.slider{background:var(--purple)}
+    .switch input:checked+.slider::before{transform:translateX(20px)}
+    .proxy-count{font-size:11px;color:var(--purple);margin-left:4px}
+
+    .btn-group{display:flex;gap:10px;margin-top:6px}
+    button{height:44px;padding:0 20px;border:none;border-radius:8px;font:600 14px inherit;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+    button:disabled{opacity:.35;cursor:not-allowed}
+    .btn-start{flex:1;background:var(--green);color:#000;font-size:15px}
+    .btn-start:hover:not(:disabled){background:#27ae60;transform:translateY(-1px)}
+    .btn-start.proxy{background:var(--purple);color:#fff}
+    .btn-start.proxy:hover:not(:disabled){background:#8e44ad}
+    .btn-start.syn{background:var(--red);color:#fff}
+    .btn-start.syn:hover:not(:disabled){background:#c0392b}
+    .btn-stop{background:transparent;color:var(--red);border:2px solid var(--red);min-width:90px;justify-content:center}
+    .btn-stop:hover:not(:disabled){background:rgba(231,76,60,.1)}
+    .btn-refresh{background:transparent;color:var(--blue);border:1px solid var(--blue);font-size:12px;height:32px;padding:0 12px}
+
+    .status-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding:12px 16px;background:var(--surface2);border-radius:8px}
+    .status-indicator{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+    .dot{width:12px;height:12px;border-radius:50%;background:var(--text2);transition:all .3s}
+    .dot.idle{background:var(--text2)}
+    .dot.running{background:var(--orange);box-shadow:0 0 12px var(--orange);animation:pulse 1s infinite}
+    .dot.completed{background:var(--green)}
+    .dot.stopped{background:var(--red)}
+    .dot.failed{background:var(--red)}
+    @keyframes pulse{0%,100%{box-shadow:0 0 8px var(--orange)}50%{box-shadow:0 0 20px var(--orange)}}
+    .target-url{color:var(--text2);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-family:"SF Mono","Fira Code",monospace}
+
+    .metric-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px}
+    .metric-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .metric-card .label{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:5px}
+    .metric-card .value{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+    .value.green{color:var(--green)}.value.red{color:var(--red)}.value.orange{color:var(--orange)}.value.cyan{color:var(--cyan)}.value.purple{color:var(--purple)}
+
+    .progress-wrap{margin-bottom:18px}
+    .progress{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden}
+    .progress-bar{height:100%;background:linear-gradient(90deg,var(--green),var(--cyan));border-radius:3px;transition:width .3s;width:0}
+    .progress-bar.proxy{background:linear-gradient(90deg,var(--purple),var(--cyan))}
+    .progress-bar.syn{background:linear-gradient(90deg,var(--red),var(--orange))}
+    .progress-bar.udp{background:linear-gradient(90deg,var(--blue),var(--cyan))}
+    .progress-info{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--text2)}
+
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .sub-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);margin-bottom:8px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:7px 6px;text-align:left;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums;font-size:12px}
+    th{color:var(--text2);font-size:10px;font-weight:600}
+    .empty{color:var(--text2);text-align:center;padding:20px!important}
+
+    .error-box{display:none;margin-top:14px;padding:12px 14px;border:1px solid rgba(231,76,60,.4);background:rgba(231,76,60,.08);border-radius:8px;color:var(--red);font-size:13px}
+    .error-box.show{display:block}
+    .info-box{margin-top:14px;padding:12px 14px;border-left:3px solid var(--green);background:rgba(46,204,113,.08);border-radius:4px;font-size:11px;color:var(--green);line-height:1.5}
+    .warn-box{margin-top:14px;padding:12px 14px;border-left:3px solid var(--orange);background:rgba(243,156,18,.08);border-radius:4px;font-size:11px;color:var(--orange);line-height:1.5}
+
+    /* L4 模式选择 */
+    .l4-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .l4-mode-opt input{display:none}
+    .l4-mode-opt label{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border:2px solid var(--border);border-radius:8px;cursor:pointer;text-align:center;transition:all .2s;background:var(--surface2)}
+    .l4-mode-opt label .l4-icon{font-size:28px}
+    .l4-mode-opt label .l4-name{font-weight:700;font-size:13px}
+    .l4-mode-opt label .l4-desc{font-size:10px;color:var(--text2)}
+    .l4-mode-opt input:checked+label{border-color:var(--red);background:rgba(231,76,60,.08)}
+    .l4-mode-opt input:checked+label .l4-name{color:var(--red)}
+    .l4-mode-opt input:checked+label.udp-mode{border-color:var(--blue);background:rgba(52,152,219,.08)}
+    .l4-mode-opt input:checked+label.udp-mode .l4-name{color:var(--blue)}
+
+    @media(max-width:960px){.main{grid-template-columns:1fr;padding:16px}.metric-grid{grid-template-columns:repeat(3,1fr)}.method-grid{grid-template-columns:1fr}.header{padding:0 16px}.row3{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>⚡ <span>DDoS</span> 压力测试面板 v4.1</h1>
+    <span class="badge">⚠ 仅测试自有网站</span>
+  </header>
+
+  <div class="main">
+    <!-- 左侧 -->
+    <section class="card">
+      <!-- Tab 导航 -->
+      <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('l7')">🌐 Layer 7 (HTTP)</button>
+        <button class="tab-btn" onclick="switchTab('l4')">⚡ Layer 4 (TCP/UDP)</button>
+        <button class="tab-btn" onclick="switchTab('slowloris')">🐢 Slowloris</button>
+        <button class="tab-btn" onclick="switchTab('raw')">💀 Raw Flood</button>
+      </div>
+
+      <!-- L7 面板 -->
+      <div class="tab-panel active" id="panel-l7">
+        <form id="form-l7">
+          <div class="form-group">
+            <label>目标 URL</label>
+            <input id="target" type="text" placeholder="http://your-site.com/path 或直接写IP" required>
+          </div>
+
+          <div class="proxy-toggle">
+            <div class="info">
+              <span class="icon">🔄</span>
+              <div>
+                <div class="text">代理轮换模式 <span class="proxy-count" id="proxyCount">(0个可用)</span></div>
+                <div class="sub">通过 proxy.scdn.io 免费代理池轮换IP，绕过封禁</div>
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="useProxy">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label>攻击方法</label>
+            <div class="method-grid" id="methodGrid"></div>
+          </div>
+          <div class="row">
+            <div class="form-group">
+              <label>并发线程 <span id="concLimit"></span></label>
+              <input id="concurrency" type="number" value="50" min="1">
+            </div>
+            <div class="form-group">
+              <label>持续时间 (秒, 最大24h)</label>
+              <input id="duration" type="number" value="30" min="1" max="86400">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>请求超时 (秒)</label>
+            <input id="timeout" type="number" value="10" min="1" max="30">
+          </div>
+          <div class="btn-group">
+            <button class="btn-start" id="startL7" type="submit">🚀 开始攻击</button>
+            <button class="btn-stop" id="stopL7" type="button" disabled>⏹ 停止</button>
+          </div>
+          <button class="btn-refresh" id="refreshProxy" type="button" style="width:100%;margin-top:8px;">🔄 刷新代理池</button>
+        </form>
+      </div>
+
+      <!-- L4 面板 -->
+      <div class="tab-panel" id="panel-l4">
+        <form id="form-l4">
+          <div class="form-group">
+            <label>目标 IP 或域名</label>
+            <input id="l4Target" type="text" placeholder="104.21.14.128 或 dzsbi.atrxpay430.xyz" required>
+          </div>
+          <div class="form-group">
+            <label>攻击模式</label>
+            <div class="l4-mode-grid">
+              <div class="l4-mode-opt">
+                <input type="radio" name="l4mode" value="udp" id="l4m-udp" checked>
+                <label for="l4m-udp" class="udp-mode">
+                  <span class="l4-icon">🌊</span>
+                  <span class="l4-name">UDP Flood</span>
+                  <span class="l4-desc">无需 root | 带宽消耗</span>
+                </label>
+              </div>
+              <div class="l4-mode-opt">
+                <input type="radio" name="l4mode" value="syn" id="l4m-syn">
+                <label for="l4m-syn">
+                  <span class="l4-icon">💀</span>
+                  <span class="l4-name">SYN Flood</span>
+                  <span class="l4-desc">需 sudo | 连接表消耗</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="row3">
+            <div class="form-group">
+              <label>端口</label>
+              <input id="l4Port" type="number" value="443" min="1" max="65535">
+            </div>
+            <div class="form-group">
+              <label>线程数</label>
+              <input id="l4Threads" type="number" value="100" min="1" max="2000">
+            </div>
+            <div class="form-group">
+              <label>时长 (秒)</label>
+              <input id="l4Duration" type="number" value="120" min="1" max="86400">
+            </div>
+            <div class="form-group">
+              <label>限速 PPS (0=不限)</label>
+              <input id="l4Pps" type="number" value="50000" min="0" max="1000000">
+            </div>
+          </div>
+          <div class="proxy-toggle" style="margin-top:4px">
+            <div class="info">
+              <span class="icon">🎭</span>
+              <div>
+                <div class="text">IP 伪造 (仅 SYN 模式)</div>
+                <div class="sub">伪造随机源 IP 地址，增加追踪难度</div>
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="l4Spoof">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="btn-group">
+            <button class="btn-start" id="startL4" type="submit">⚡ 开始 L4 攻击</button>
+            <button class="btn-stop" id="stopL4" type="button" disabled>⏹ 停止</button>
+          </div>
+        </form>
+        <div class="warn-box" id="l4Note">💡 SYN Flood 需要 root 权限，请用 sudo 启动面板。UDP Flood 无需 root。</div>
+      </div>
+
+      <!-- Slowloris 面板 -->
+      <div class="tab-panel" id="panel-slowloris">
+        <form id="form-slowloris">
+          <div class="form-group">
+            <label>目标 IP</label>
+            <input id="slowTarget" type="text" placeholder="124.223.212.250" required>
+          </div>
+          <div class="row3">
+            <div class="form-group">
+              <label>端口</label>
+              <input id="slowPort" type="number" value="80" min="1" max="65535">
+            </div>
+            <div class="form-group">
+              <label>连接数</label>
+              <input id="slowConns" type="number" value="500" min="1" max="5000">
+            </div>
+            <div class="form-group">
+              <label>时长 (秒)</label>
+              <input id="slowDuration" type="number" value="120" min="1" max="86400">
+            </div>
+          </div>
+          <div class="btn-group">
+            <button class="btn-start" id="startSlow" type="submit" style="background:var(--orange);color:#000">🐢 开始 Slowloris</button>
+            <button class="btn-stop" id="stopSlow" type="button" disabled>⏹ 停止</button>
+          </div>
+        </form>
+        <div class="info-box">💡 大量TCP连接只发半截HTTP头，占满nginx连接池。不需要sudo。</div>
+      </div>
+
+      <!-- Raw Flood 面板 -->
+      <div class="tab-panel" id="panel-raw">
+        <form id="form-raw">
+          <div class="form-group">
+            <label>目标 URL</label>
+            <input id="rawTarget" type="text" placeholder="http://124.223.212.250/path" required>
+          </div>
+          <div class="row3">
+            <div class="form-group">
+              <label>端口</label>
+              <input id="rawPort" type="number" value="80" min="1" max="65535">
+            </div>
+            <div class="form-group">
+              <label>线程数</label>
+              <input id="rawThreads" type="number" value="1000" min="1" max="5000">
+            </div>
+            <div class="form-group">
+              <label>时长 (秒)</label>
+              <input id="rawDuration" type="number" value="120" min="1" max="86400">
+            </div>
+          </div>
+          <div class="btn-group">
+            <button class="btn-start syn" id="startRaw" type="submit">💀 开始 Raw Flood</button>
+            <button class="btn-stop" id="stopRaw" type="button" disabled>⏹ 停止</button>
+          </div>
+        </form>
+        <div class="info-box">💀 Raw TCP HTTP GET — 直连socket不等响应，借鉴 DDoS-Ripper，比 L7 快 10 倍。</div>
+      </div>
+
+      <div class="info-box" id="sysInfo">加载中...</div>
+    </section>
+
+    <!-- 右侧 - 实时战况 -->
+    <section class="card">
+      <div class="card-header">📊 实时战况 <span id="l4Badge" style="display:none;font-size:11px;margin-left:8px;padding:2px 8px;background:var(--red);border-radius:10px;color:#fff">L4</span></div>
+      <div class="card-body">
+        <div class="status-bar">
+          <div class="status-indicator">
+            <div class="dot idle" id="dot"></div>
+            <span id="state">空闲</span>
+          </div>
+          <div class="target-url" id="activeTarget">未开始</div>
+        </div>
+
+        <!-- L7 指标 -->
+        <div class="metric-grid" id="l7Metrics">
+          <div class="metric-card"><div class="label">总请求</div><div class="value" id="completed">0</div></div>
+          <div class="metric-card"><div class="label">成功率</div><div class="value green" id="successRate">0%</div></div>
+          <div class="metric-card"><div class="label">吞吐量</div><div class="value orange" id="throughput">0/s</div></div>
+          <div class="metric-card"><div class="label">连接错误</div><div class="value red" id="connErrors">0</div></div>
+          <div class="metric-card"><div class="label">代理切换</div><div class="value purple" id="proxySwitches">0</div></div>
+          <div class="metric-card"><div class="label">带宽</div><div class="value cyan" id="bandwidth">0 KB</div></div>
+        </div>
+
+        <!-- L4 指标 -->
+        <div class="metric-grid" id="l4Metrics" style="display:none">
+          <div class="metric-card"><div class="label">已发包</div><div class="value orange" id="l4Sent">0</div></div>
+          <div class="metric-card"><div class="label">速率</div><div class="value cyan" id="l4Rate">0/s</div></div>
+          <div class="metric-card"><div class="label">错误</div><div class="value red" id="l4Errors">0</div></div>
+          <div class="metric-card"><div class="label">目标端口</div><div class="value" id="l4TargetInfo">-</div></div>
+          <div class="metric-card"><div class="label">线程</div><div class="value purple" id="l4ThreadInfo">0</div></div>
+          <div class="metric-card"><div class="label">模式</div><div class="value green" id="l4ModeInfo">-</div></div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress"><div class="progress-bar" id="bar"></div></div>
+          <div class="progress-info"><span id="progressText">等待开始...</span><span id="elapsed">0.0s</span></div>
+        </div>
+
+        <div class="split">
+          <div>
+            <div class="sub-title">⏱ 延迟 (ms)</div>
+            <table><tbody>
+              <tr><th>平均</th><td id="avg">0</td></tr>
+              <tr><th>P50</th><td id="p50">0</td></tr>
+              <tr><th>P95</th><td id="p95">0</td></tr>
+              <tr><th>最小</th><td id="lmin">0</td></tr>
+              <tr><th>最大</th><td id="lmax">0</td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <div class="sub-title">📡 HTTP 状态码</div>
+            <table><thead><tr><th>状态</th><th>数量</th></tr></thead>
+            <tbody id="codes"><tr><td colspan="2" class="empty">暂无数据</td></tr></tbody></table>
+          </div>
+        </div>
+        <div class="error-box" id="error"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $=id=>document.getElementById(id);
+    const STATE={idle:'空闲',running:'运行中',completed:'已完成',stopped:'已停止',failed:'失败'};
+    let currentTab='l7';
+
+    async function api(path,options){
+      const resp=await fetch(path,options);
+      const data=await resp.json();
+      if(!resp.ok)throw new Error(data.error||'请求失败');
+      return data;
+    }
+
+    function switchTab(tab){
+      currentTab=tab;
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+      const btns=document.querySelectorAll('.tab-btn');
+      if(tab==='l7'){ btns[0].classList.add('active'); $('panel-l7').classList.add('active'); }
+      else if(tab==='l4'){ btns[1].classList.add('active'); $('panel-l4').classList.add('active'); }
+      else if(tab==='slowloris'){ btns[2].classList.add('active'); $('panel-slowloris').classList.add('active'); }
+      else if(tab==='raw'){ btns[3].classList.add('active'); $('panel-raw').classList.add('active'); }
+    }
+
+    function updateL4ModeStyle(){
+      const syn=document.querySelector('input[name="l4mode"]:checked').value==='syn';
+      $('startL4').className='btn-start'+(syn?' syn':'');
+      $('l4Note').style.display=syn?'block':'none';
+    }
+
+    document.querySelectorAll('input[name="l4mode"]').forEach(r=>r.addEventListener('change',updateL4ModeStyle));
+
+    function render(data){
+      const run=data.run, l4=data.l4||{}, sl=data.slowloris||{}, raw=data.raw||{};
+      const l4running=l4.status==='running';
+      const slrunning=sl.status==='running';
+      const rawrunning=raw.status==='running';
+      const running=run.status==='running'||l4running||slrunning||rawrunning;
+      const isL7=run.status==='running';
+      const isL4=l4running;
+      const isRaw=rawrunning;
+
+      // L7 form
+      $('startL7').disabled=running;
+      $('stopL7').disabled=!isL7;
+      $('target').disabled=running;
+      $('useProxy').disabled=running;
+      document.querySelectorAll('.method-opt input').forEach(r=>r.disabled=running);
+
+      // L4 form
+      $('startL4').disabled=running;
+      $('stopL4').disabled=!isL4;
+      // Slowloris form
+      $('startSlow').disabled=running;
+      $('stopSlow').disabled=!slrunning;
+      $('startRaw').disabled=running;
+      $('stopRaw').disabled=!rawrunning;
+      $('rawTarget').disabled=running;
+      $('rawPort').disabled=running;
+      $('rawThreads').disabled=running;
+      $('rawDuration').disabled=running;
+      $('slowTarget').disabled=running;
+      $('slowPort').disabled=running;
+      $('slowConns').disabled=running;
+      $('slowDuration').disabled=running;
+      $('l4Target').disabled=running;
+      $('l4Port').disabled=running;
+      $('l4Threads').disabled=running;
+      $('l4Duration').disabled=running;
+      $('l4Spoof').disabled=running;
+
+      // L4 mode styling
+      if(!running) updateL4ModeStyle();
+
+      const useProxy=$('useProxy').checked;
+      if(isL7) $('startL7').className='btn-start'+(useProxy?' proxy':'');
+      $('bar').className='progress-bar'+(useProxy?' proxy':'')+(isL4?(l4.mode==='syn'?' syn':' udp'):'')+(slrunning?' syn':'');
+
+      // Badge
+      $('l4Badge').style.display=(isL4||slrunning||rawrunning)?'inline':'none';
+      if(slrunning) $('l4Badge').textContent='🐢'; else if(rawrunning) $('l4Badge').textContent='💀'; else $('l4Badge').textContent='L4';
+
+      // Status
+      const activeStatus=isL7?run.status:(isL4?l4.status:(slrunning?sl.status:(rawrunning?raw.status:'idle')));
+      $('state').textContent=STATE[activeStatus]||activeStatus;
+      $('dot').className='dot '+activeStatus;
+
+      // Target display
+      if(isL7){
+        const actualConc=run.config?.actualConcurrency||run.config?.concurrency||0;
+        const pxTag=run.useProxy?' [🔄代理]':'';
+        $('activeTarget').textContent=run.target?`[${run.method||'?'}×${actualConc}${pxTag}] ${run.target}`:'未开始';
+      }else if(isL4){
+        $('activeTarget').textContent=`[${l4.mode?.toUpperCase()}×${l4.threads}] ${l4.target}:${l4.port}${l4.spoof?' 🎭伪装':''}`;
+      }else if(rawrunning){
+        $('l4Metrics').style.display='grid';
+        $('l4Sent').textContent=(raw.sent||0).toLocaleString();
+        $('l4Rate').textContent=(raw.throughput||0).toLocaleString()+'/s';
+        $('l4Errors').textContent=(raw.errors||0).toLocaleString();
+        $('l4TargetInfo').textContent=raw.target||'-';
+        $('l4ThreadInfo').textContent=raw.threads||0;
+        $('l4ModeInfo').textContent='Raw Flood';
+      }
+      if(slrunning){
+        $('activeTarget').textContent=`[🐢Slowloris×${sl.connections}] ${sl.target}:${sl.port} 活跃:${sl.active}`;
+      }else if(rawrunning){
+        $('activeTarget').textContent=`[💀Raw×${raw.threads}] ${raw.target} 已发:${(raw.sent||0).toLocaleString()}`;
+      }else{
+        $('activeTarget').textContent='未开始';
+      }
+
+      // L7 metrics
+      const showL7=!isL4&&!slrunning&&!rawrunning;
+      $('l7Metrics').style.display=showL7?'grid':'none';
+      $('l4Metrics').style.display=(isL4&&!slrunning&&!rawrunning)?'grid':'none';
+      if(rawrunning){
+        $('l4Metrics').style.display='grid';
+        $('l4Sent').textContent=(raw.sent||0).toLocaleString();
+        $('l4Rate').textContent=(raw.throughput||0).toLocaleString()+'/s';
+        $('l4Errors').textContent=(raw.errors||0).toLocaleString();
+        $('l4TargetInfo').textContent=raw.target||'-';
+        $('l4ThreadInfo').textContent=raw.threads||0;
+        $('l4ModeInfo').textContent='Raw Flood';
+      }
+      if(slrunning){
+        $('l4Metrics').style.display='grid';
+        $('l4Sent').textContent=(sl.total||0).toLocaleString();
+        $('l4Rate').textContent=(sl.active||0).toLocaleString();
+        $('l4Errors').textContent='-';
+        $('l4TargetInfo').textContent=sl.target?sl.target+':'+sl.port:'-';
+        $('l4ThreadInfo').textContent=sl.connections||0;
+        $('l4ModeInfo').textContent='Slowloris';
+        for(const id of ['l4Sent','l4Rate','l4Errors','l4TargetInfo','l4ThreadInfo','l4ModeInfo']){
+          $(id).parentElement.querySelector('.label').textContent=
+            {'l4Sent':'累计连接','l4Rate':'活跃连接','l4Errors':'错误','l4TargetInfo':'目标','l4ThreadInfo':'配置连接','l4ModeInfo':'模式'}[id];
+        }
+      }
+      if(showL7){
+        $('completed').textContent=run.completed.toLocaleString();
+        const sr=run.completed>0?Math.round(run.succeeded/run.completed*100):0;
+        $('successRate').textContent=sr+'%';
+        $('throughput').textContent=run.throughput.toLocaleString()+'/s';
+        $('connErrors').textContent=run.connErrors.toLocaleString();
+        $('proxySwitches').textContent=run.proxySwitches.toLocaleString();
+        $('bandwidth').textContent=(run.bandwidth/1024).toFixed(1)+' KB';
+      }
+
+      // L4 metrics
+      if(!showL7 && !slrunning && !rawrunning){
+        $('l4Sent').textContent=(l4.pktsSent||0).toLocaleString();
+        $('l4Rate').textContent=(l4.throughput||0).toLocaleString()+'/s';
+        $('l4Errors').textContent=(l4.errors||0).toLocaleString();
+        $('l4TargetInfo').textContent=l4.target?l4.target+':'+l4.port:'-';
+        $('l4ThreadInfo').textContent=l4.threads||0;
+        $('l4ModeInfo').textContent=l4.mode==='syn'?'SYN Flood':l4.mode==='udp'?'UDP Flood':'-';
+      }
+
+      // Progress
+      const duration=isL7?(run.config?.duration||30):(isL4?120:(slrunning?120:(rawrunning?120:0)));
+      const elapsed=isL7?run.elapsed:(isL4?l4.elapsed:(slrunning?sl.elapsed:(rawrunning?raw.elapsed:0)));
+      const pct=elapsed>0?Math.min(100,Math.round(elapsed/duration*100)):0;
+      $('bar').style.width=pct+'%';
+      $('progressText').textContent=running?`${pct}%`:'等待开始...';
+      $('elapsed').textContent=elapsed.toFixed(1)+'s';
+
+      // Latency
+      const lat=run.latency||{};
+      $('avg').textContent=lat.avg||0;
+      $('p50').textContent=lat.p50||0;
+      $('p95').textContent=lat.p95||0;
+      $('lmin').textContent=lat.min||0;
+      $('lmax').textContent=lat.max||0;
+
+      // Codes
+      const codes=run.statusCodes||{};
+      const kv=Object.entries(codes);
+      if(kv.length){
+        $('codes').innerHTML=kv.slice(0,10).map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+      }else{
+        $('codes').innerHTML='<tr><td colspan="2" class="empty">暂无数据</td></tr>';
+      }
+
+      // Error
+      const errBox=$('error');
+      const err=run.error||l4.error||sl.error||raw.error;
+      if(err){errBox.textContent='❌ '+err;errBox.classList.add('show');}
+      else{errBox.classList.remove('show');}
+
+      // Proxy count
+      $('proxyCount').textContent=`(${data.proxyPool?.count||0}个可用)`;
+    }
+
+    async function poll(){
+      try{
+        const data=await api('/api/status');
+        render(data);
+        if(!data.run.maxConcurrency) $('sysInfo').textContent=`版本: v4.1 | FD上限: ${data.run.limits?.fdLimit||'?'} | 安全并发: ${data.run.limits?.maxConcurrency||'?'}`;
+      }catch(e){
+        $('error').textContent='⚠ '+e.message;$('error').classList.add('show');
+      }
+    }
+
+    // L7 Form
+    $('form-l7').addEventListener('submit',async e=>{
+      e.preventDefault();
+      $('error').classList.remove('show');
+      try{
+        const payload={target:$('target').value.trim(),method:document.querySelector('input[name="method"]:checked')?.value||'GET',useProxy:$('useProxy').checked,concurrency:parseInt($('concurrency').value),duration:parseInt($('duration').value),timeout:parseInt($('timeout').value)};
+        await api('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      }catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+    $('stopL7').addEventListener('click',async()=>{
+      try{await api('/api/stop',{method:'POST'})}catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+    $('refreshProxy').addEventListener('click',async()=>{
+      try{await api('/api/refresh-proxy',{method:'POST'});await poll()}catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+    // L4 Form
+    $('form-l4').addEventListener('submit',async e=>{
+      e.preventDefault();
+      $('error').classList.remove('show');
+      try{
+        const mode=document.querySelector('input[name="l4mode"]:checked')?.value||'udp';
+        const pps=parseInt($('l4Pps').value)||0;
+        const payload={target:$('l4Target').value.trim(),port:parseInt($('l4Port').value),mode:mode,threads:parseInt($('l4Threads').value),duration:parseInt($('l4Duration').value),pps:pps,spoof:$('l4Spoof').checked&&mode==='syn'};
+        await api('/api/l4/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      }catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+    $('stopL4').addEventListener('click',async()=>{
+      try{await api('/api/l4/stop',{method:'POST'})}catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+    // Stop button also stops L4
+    // Combined stop: L7 stop also triggers L4 stop if running
+
+
+    // Slowloris form
+    $('form-slowloris').addEventListener('submit',async e=>{
+      e.preventDefault();
+      $('error').classList.remove('show');
+      try{
+        const payload={target:$('slowTarget').value.trim(),port:parseInt($('slowPort').value),connections:parseInt($('slowConns').value),duration:parseInt($('slowDuration').value)};
+        await api('/api/slowloris/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      }catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+    $('stopSlow').addEventListener('click',async()=>{
+      try{await api('/api/slowloris/stop',{method:'POST'})}catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+
+    // Raw Flood form
+    $('form-raw').addEventListener('submit',async e=>{
+      e.preventDefault();
+      $('error').classList.remove('show');
+      try{
+        const payload={target:$('rawTarget').value.trim(),port:parseInt($('rawPort').value),threads:parseInt($('rawThreads').value),duration:parseInt($('rawDuration').value)};
+        await api('/api/raw/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      }catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+    $('stopRaw').addEventListener('click',async()=>{
+      try{await api('/api/raw/stop',{method:'POST'})}catch(err){$('error').textContent='❌ '+err.message;$('error').classList.add('show')}
+    });
+
+    // Init
+    (async()=>{
+      try{
+        const data=await api('/api/status');
+        const lim=data.run?.limits||{};
+        $('concLimit').textContent=`(上限 ${lim.maxConcurrency||'?'})`;
+        $('concurrency').setAttribute('max',lim.maxConcurrency||2688);
+        $('sysInfo').textContent=`FD上限: ${lim.fdLimit||'?'} | L7安全并发: ${lim.maxConcurrency||'?'} | L4最大线程: 2000`;
+        const methods=data.methods||{};
+        $('methodGrid').innerHTML=Object.entries(methods).map(([k,v])=>`<div class="method-opt"><input type="radio" name="method" value="${k}" id="m_${k}" ${k==='POST'?'checked':''}><label for="m_${k}"><span class="method-icon">${v.icon}</span><span class="method-name">${v.name}</span></label></div>`).join('');
+      }catch(e){}
+      setInterval(poll,800);poll();
+    })();
+  </script>
+</body>
+</html>
